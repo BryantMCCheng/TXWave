@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" id="metaThemeColor" content="#e9edf2">
+<script>
+(function(){var t=null;try{t=localStorage.getItem("txwave-theme");}catch(e){}
+if(t!=="light"&&t!=="dark"){t=(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";}
+document.documentElement.setAttribute("data-theme",t);
+var m=document.getElementById("metaThemeColor");if(m)m.setAttribute("content",t==="dark"?"#0b1017":"#e9edf2");})();
+</script>
+<link rel="icon" href="data:,">
+<title>TXWave — 台指期波浪點位試算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+color-scheme:light;
+--bg:#e9edf2; --panel:#ffffff; --panel2:#f4f6f9; --ink:#131a24; --muted:#687386;
+--line:#d8dee7; --line2:#c3ccd9;
+--bull:#d92d20; --bear:#079455; --dir:var(--bull);
+--retr:#175cd3; --retr-bg:#eff4ff; --ext:#7a3fd1; --ext-bg:#f4efff;
+--amber:#b54708; --amber-bg:#fffaeb; --amber-line:#fedf89;
+--cur:#d92d20; --shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px -18px rgba(16,24,40,.35);
+--radius:14px;
+}
+:root[data-theme="dark"]{
+color-scheme:dark;
+--bg:#0b1017; --panel:#131b26; --panel2:#0f1620; --ink:#e8edf4; --muted:#93a1b5;
+--line:#243142; --line2:#31435c;
+--bull:#ff6b5e; --bear:#32d583;
+--retr:#6ea8ff; --retr-bg:#12233f; --ext:#bb8cff; --ext-bg:#241640;
+--amber:#ffb224; --amber-bg:#2b1f08; --amber-line:#6b4e12;
+--cur:#ff6b5e; --shadow:none;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+margin:0;background:var(--bg);color:var(--ink);
+font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+body,.panel,.sum-cell,.field input,.chip,.btn,.dir-badge,.theme-toggle,.add-chip,.tag{
+transition:background-color .2s ease,border-color .2s ease,color .2s ease;
+}
+button,input{font:inherit;color:inherit}
+button{min-height:40px;cursor:pointer}
+.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+
+/* ---------- header ---------- */
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:4px 2px 14px}
+h1{font-size:22px;font-weight:900;letter-spacing:.02em;margin:0;line-height:1.25}
+h1 .en{font-family:"IBM Plex Mono",monospace;font-weight:700;letter-spacing:.01em}
+.sub{color:var(--muted);font-size:13px;margin-top:3px}
+.dir-badge{
+display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+border:1.5px solid var(--dir);color:var(--dir);font-weight:900;font-size:15px;background:var(--panel);
+white-space:nowrap;
+}
+.dir-badge .arrow{font-size:13px}
+.dir-badge small{font-weight:500;color:var(--muted);font-size:12px}
+.header-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-left:auto}
+.theme-toggle{
+display:inline-flex;align-items:center;gap:7px;padding:0 14px;border-radius:999px;
+border:1.5px solid var(--line2);background:var(--panel);color:var(--ink);
+font-weight:700;font-size:14px;white-space:nowrap;
+}
+.theme-toggle:hover{border-color:var(--muted)}
+.theme-toggle:active{transform:translateY(1px)}
+.theme-toggle svg{width:17px;height:17px;flex:none}
+.theme-toggle .icon-sun,.theme-toggle .lbl-light{display:none}
+:root[data-theme="dark"] .theme-toggle .icon-sun{display:block}
+:root[data-theme="dark"] .theme-toggle .lbl-light{display:inline}
+:root[data-theme="dark"] .theme-toggle .icon-moon,:root[data-theme="dark"] .theme-toggle .lbl-dark{display:none}
+
+/* ---------- panels ---------- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.panel-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px 0}
+.panel-h h2{font-size:15px;font-weight:900;margin:0;letter-spacing:.04em}
+.panel-h .hint{font-size:12px;color:var(--muted)}
+
+/* ---------- inputs ---------- */
+.inputs{padding:14px 16px 16px}
+.grid-inputs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.field label{display:flex;align-items:baseline;gap:7px;font-size:13px;font-weight:700;margin-bottom:6px}
+.tag{
+font-family:"IBM Plex Mono",monospace;font-weight:700;font-size:12px;line-height:1;
+padding:3px 7px;border-radius:6px;background:var(--ink);color:var(--panel);
+}
+.tag.c{background:var(--amber)}.tag.cur{background:var(--cur)}
+.field .opt{color:var(--muted);font-weight:500;font-size:12px}
+.field input{
+width:100%;height:52px;padding:0 12px;font-size:21px;font-weight:600;
+font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;
+background:var(--panel2);border:1.5px solid var(--line2);border-radius:10px;outline:none;
+-moz-appearance:textfield;appearance:textfield;
+}
+.field input::-webkit-outer-spin-button,.field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.field input:focus{border-color:var(--dir);background:var(--panel)}
+.field input::placeholder{color:var(--muted);opacity:.55;font-size:16px}
+.input-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{
+border:1px solid var(--line2);background:var(--panel);border-radius:9px;padding:0 14px;
+font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;
+}
+.btn:hover{border-color:var(--muted)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.spacer{flex:1}
+.saved-note{font-size:12px;color:var(--muted);align-self:center}
+
+.warn{
+display:none;margin-top:12px;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:700;
+background:var(--amber-bg);border:1px solid var(--amber-line);color:var(--amber);line-height:1.55;
+}
+.warn.show{display:block}
+.error{
+display:none;margin-top:12px;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:700;
+background:var(--retr-bg);border:1px solid var(--line2);color:var(--ink);
+}
+.error.show{display:block}
+
+/* ---------- summary strip ---------- */
+.summary{
+display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-top:14px;box-shadow:var(--shadow);
+}
+.sum-cell{background:var(--panel);padding:11px 16px 12px;min-width:0}
+.sum-cell .k{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.05em}
+.sum-cell .v{font-family:"IBM Plex Mono",monospace;font-size:20px;font-weight:700;margin-top:2px;white-space:nowrap}
+.sum-cell .v small{font-size:12px;color:var(--muted);font-weight:500}
+.sum-cell .v.pos{color:var(--bull)}.sum-cell .v.neg{color:var(--bear)}
+
+/* ---------- results layout ---------- */
+.results{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:14px;margin-top:14px;align-items:start}
+.tables{display:grid;gap:14px;min-width:0}
+table{width:100%;border-collapse:collapse}
+thead th{
+font-size:12px;color:var(--muted);font-weight:700;text-align:right;padding:8px 16px 6px;letter-spacing:.05em;
+}
+thead th:first-child{text-align:left}
+tbody td{padding:0 16px;height:44px;border-top:1px solid var(--line);text-align:right;vertical-align:middle}
+tbody td:first-child{text-align:left}
+.ratio{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:15px}
+.ratio .pct{color:var(--muted);font-size:12px;font-weight:500;margin-left:6px}
+.price{font-family:"IBM Plex Mono",monospace;font-size:19px;font-weight:700}
+.dist{font-family:"IBM Plex Mono",monospace;font-size:13.5px;color:var(--muted);white-space:nowrap}
+.dist b{font-weight:600}
+.dist .up{color:var(--bull)}.dist .dn{color:var(--bear)}
+tr.hl-support td{background:color-mix(in srgb,var(--bear) 10%,transparent)}
+tr.hl-resist td{background:color-mix(in srgb,var(--bull) 9%,transparent)}
+.sr-badge{
+display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:900;vertical-align:2px;
+}
+.sr-badge.support{background:var(--bear);color:#fff}
+.sr-badge.resist{background:var(--bull);color:#fff}
+:root[data-theme="dark"] .sr-badge.support,:root[data-theme="dark"] .sr-badge.resist{color:#0b1017}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:8px;vertical-align:0}
+.dot.retr{background:var(--retr)}.dot.ext{background:var(--ext)}
+.formula{padding:10px 16px 14px;font-size:12.5px;color:var(--muted);line-height:1.6}
+.formula .mono{color:var(--ink);font-weight:600}
+.empty{padding:26px 16px 30px;text-align:center;color:var(--muted);font-size:14px;line-height:1.7}
+
+/* ---------- ladder ---------- */
+.ladder-panel{position:sticky;top:14px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding:8px 16px 0;font-size:12px;color:var(--muted);font-weight:700}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+#ladder{position:relative;height:560px;margin:8px 6px 10px 0}
+.axis{position:absolute;top:14px;bottom:14px;left:26px;width:2px;background:var(--line2);border-radius:2px}
+.rung{position:absolute;left:0;right:0;height:0}
+.rung .tick{position:absolute;left:18px;width:18px;height:2px;top:-1px;border-radius:2px}
+.rung .leader{position:absolute;left:36px;height:1px;top:-.5px;opacity:.45}
+.rung .lab{
+position:absolute;left:78px;transform:translateY(-50%);display:flex;align-items:baseline;gap:8px;
+white-space:nowrap;padding:2px 8px 2px 6px;border-radius:7px;
+}
+.rung .lab .lp{font-family:"IBM Plex Mono",monospace;font-size:15.5px;font-weight:700}
+.rung .lab .lt{font-size:12px;font-weight:700;color:var(--muted)}
+.rung .axprice{
+position:absolute;left:0;width:60px;transform:translateY(-50%);text-align:right;
+font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--muted);
+}
+.rung.major .lab{background:var(--panel2);border:1px solid var(--line)}
+.rung.major .lab .lp{font-size:16.5px}
+.rung.current .curline{position:absolute;left:10px;right:8px;height:0;border-top:2px dashed var(--cur);top:-1px}
+.rung.current .lab{background:var(--cur);color:#fff}
+.rung.current .lab .lt{color:rgba(255,255,255,.85)}
+:root[data-theme="dark"] .rung.current .lab{color:#0b1017}
+:root[data-theme="dark"] .rung.current .lab .lt{color:rgba(11,16,23,.7)}
+.zone{position:absolute;left:26px;right:8px;opacity:.07;border-radius:4px;pointer-events:none}
+
+/* ---------- ratio editor ---------- */
+.ratios{margin-top:14px;padding-bottom:16px}
+.ratio-groups{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;padding:6px 16px 0}
+.rgroup h3{font-size:13px;font-weight:900;margin:12px 0 8px;display:flex;align-items:center;gap:7px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{
+display:inline-flex;align-items:center;background:var(--panel2);border:1.5px solid var(--line2);
+border-radius:10px;overflow:hidden;height:44px;
+}
+.chip:focus-within{border-color:var(--muted)}
+.chip input{
+width:74px;height:100%;border:0;background:transparent;text-align:center;outline:none;padding:0 2px 0 10px;
+font-family:"IBM Plex Mono",monospace;font-size:16px;font-weight:600;
+-moz-appearance:textfield;appearance:textfield;
+}
+.chip input::-webkit-outer-spin-button,.chip input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.chip .del{
+width:36px;height:100%;border:0;background:transparent;color:var(--muted);font-size:16px;line-height:1;padding:0;
+}
+.chip .del:hover{color:var(--bull)}
+.add-chip{
+height:44px;padding:0 16px;border-radius:10px;border:1.5px dashed var(--line2);background:transparent;
+font-weight:700;font-size:13.5px;color:var(--muted);
+}
+.add-chip:hover{color:var(--ink);border-color:var(--muted)}
+.ratio-foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:16px 16px 0}
+.ratio-foot .note{font-size:12px;color:var(--muted)}
+
+footer{margin-top:18px;font-size:12px;color:var(--muted);line-height:1.7;padding:0 2px}
+.toast{
+position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+transform:translate(-50%,16px);background:var(--ink);color:var(--panel);font-weight:700;font-size:14px;
+padding:11px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.22s;z-index:50;box-shadow:var(--shadow);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- mobile ---------- */
+@media (max-width:860px){
+.results{grid-template-columns:1fr}
+.ladder-panel{position:static;order:-1}
+#ladder{height:470px}
+.ratio-groups{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+.wrap{padding:14px 12px 34px}
+h1{font-size:19px}
+.grid-inputs{grid-template-columns:1fr 1fr;gap:10px}
+.field input{height:56px;font-size:22px}
+.summary{grid-template-columns:1fr 1fr}
+.sum-cell{padding:10px 14px 11px}
+.sum-cell .v{font-size:18px}
+thead th,tbody td{padding-left:12px;padding-right:12px}
+.price{font-size:18px}
+.dist{font-size:12.5px}
+.rung .lab{left:66px}
+.axis{left:20px}.rung .tick{left:12px}.rung .leader{left:30px}.zone{left:20px}
+.rung .axprice{width:48px}
+.rung.current .curline{left:6px}
+.saved-note{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+<div>
+<h1><span class="en">TXWave</span> 台指期波浪點位試算</h1>
+<div class="sub">輸入 A、B（C 選填），即時算回檔位與延伸目標</div>
+</div>
+<div class="header-actions">
+<div class="dir-badge" id="dirBadge"><span class="arrow">▲</span><span id="dirText">多頭波段</span><small id="dirSub">A &lt; B</small></div>
+<button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="切換深色或淺色模式" title="切換為深色模式">
+<svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+<svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+<span class="lbl-dark">深色</span><span class="lbl-light">淺色</span>
+</button>
+</div>
+</header>
+
+<!-- inputs -->
+<section class="panel inputs" aria-label="點位輸入">
+<div class="grid-inputs">
+<div class="field">
+<label for="inA"><span class="tag">A</span>起點</label>
+<input id="inA" type="number" inputmode="decimal" step="1" placeholder="例 23000" autocomplete="off">
+</div>
+<div class="field">
+<label for="inB"><span class="tag">B</span>終點</label>
+<input id="inB" type="number" inputmode="decimal" step="1" placeholder="例 24000" autocomplete="off">
+</div>
+<div class="field">
+<label for="inC"><span class="tag c">C</span>回檔點<span class="opt">選填</span></label>
+<input id="inC" type="number" inputmode="decimal" step="1" placeholder="未填用兩點算法" autocomplete="off">
+</div>
+<div class="field">
+<label for="inCur"><span class="tag cur">現價</span>目前價格<span class="opt">選填</span></label>
+<input id="inCur" type="number" inputmode="decimal" step="1" placeholder="填了顯示距離" autocomplete="off">
+</div>
+</div>
+<div class="input-actions">
+<button class="btn" id="btnSwap" type="button">⇄ 交換 A / B</button>
+<button class="btn" id="btnClearOpt" type="button">清除 C 與現價</button>
+<button class="btn" id="btnExample" type="button">恢復範例</button>
+<span class="spacer"></span>
+<span class="saved-note">輸入會自動存在這台裝置的瀏覽器</span>
+</div>
+<div class="warn" id="warnBox" role="alert"></div>
+<div class="error" id="errorBox" role="alert"></div>
+</section>
+
+<!-- summary -->
+<section class="summary" id="summary" aria-label="波段摘要">
+<div class="sum-cell"><div class="k">波幅 B − A</div><div class="v" id="sumAmp">—</div></div>
+<div class="sum-cell"><div class="k">C 回檔深度</div><div class="v" id="sumDepth">—</div></div>
+<div class="sum-cell"><div class="k">最近壓力（現價上方）</div><div class="v" id="sumResist">—</div></div>
+<div class="sum-cell"><div class="k">最近支撐（現價下方）</div><div class="v" id="sumSupport">—</div></div>
+</section>
+
+<!-- results -->
+<div class="results">
+<div class="tables">
+<section class="panel" aria-label="回檔位">
+<div class="panel-h"><h2><span class="dot retr"></span>回檔位</h2><span class="hint mono">B − r × (B−A)</span></div>
+<div id="retrWrap"></div>
+</section>
+<section class="panel" aria-label="延伸目標">
+<div class="panel-h"><h2><span class="dot ext"></span>延伸目標</h2><span class="hint" id="extModeHint"></span></div>
+<div id="extWrap"></div>
+<div class="formula" id="extFormula"></div>
+</section>
+<div>
+<button class="btn primary" id="btnCopy" type="button" style="width:100%;justify-content:center;height:48px;font-size:15px">複製點位表（文字）</button>
+</div>
+</div>
+
+<section class="panel ladder-panel" aria-label="價格階梯圖">
+<div class="panel-h"><h2>價格階梯</h2><span class="hint">高 → 低</span></div>
+<div class="legend">
+<span><i style="background:var(--retr)"></i>回檔</span>
+<span><i style="background:var(--ext)"></i>延伸</span>
+<span><i style="background:var(--amber)"></i>C 回檔點</span>
+<span><i style="background:var(--cur)"></i>現價</span>
+</div>
+<div id="ladder"></div>
+</section>
+</div>
+
+<!-- ratio editor -->
+<section class="panel ratios" aria-label="比例自定義">
+<div class="panel-h"><h2>比例參數</h2><span class="hint">可修改、刪除、新增</span></div>
+<div class="ratio-groups">
+<div class="rgroup">
+<h3><span class="dot retr"></span>回檔比例</h3>
+<div class="chips" id="retrChips"></div>
+</div>
+<div class="rgroup">
+<h3><span class="dot ext"></span>延伸比例</h3>
+<div class="chips" id="extChips"></div>
+</div>
+</div>
+<div class="ratio-foot">
+<button class="btn" id="btnResetRatios" type="button">比例重設回預設值</button>
+<span class="note">預設回檔 0.236 / 0.382 / 0.5 / 0.618 / 0.786 / 0.886；延伸 1 / 1.272 / 1.382 / 1.5 / 1.618</span>
+</div>
+</section>
+
+<footer>
+點位四捨五入至整數（台指期最小跳動 1 點）。距離 = 該點位 − 現價，正值在現價上方、負值在現價下方。
+本工具僅供試算，不構成投資建議。
+</footer>
+</div>
+<div class="toast" id="toast">已複製</div>
+
+<script>
+(function(){
+"use strict";
+var DEFAULT_RETR=[0.236,0.382,0.5,0.618,0.786,0.886];
+var DEFAULT_EXT=[1,1.272,1.382,1.5,1.618];
+var EXAMPLE={a:"23000",b:"24000",c:"23618",cur:"23800"};
+var KEY="txwave-v1";
+
+var state={a:EXAMPLE.a,b:EXAMPLE.b,c:EXAMPLE.c,cur:EXAMPLE.cur,
+retr:DEFAULT_RETR.slice(),ext:DEFAULT_EXT.slice()};
+
+try{
+var saved=JSON.parse(localStorage.getItem(KEY)||"null");
+if(saved&&typeof saved==="object"){
+["a","b","c","cur"].forEach(function(k){ if(typeof saved[k]==="string") state[k]=saved[k];});
+if(Array.isArray(saved.retr)&&saved.retr.length) state.retr=saved.retr.map(String);
+if(Array.isArray(saved.ext)&&saved.ext.length) state.ext=saved.ext.map(String);
+}
+}catch(e){/* localStorage unavailable: run in-memory */}
+state.retr=state.retr.map(String); state.ext=state.ext.map(String);
+
+function save(){
+try{ localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+}
+function $(id){return document.getElementById(id);}
+var inA=$("inA"),inB=$("inB"),inC=$("inC"),inCur=$("inCur");
+inA.value=state.a; inB.value=state.b; inC.value=state.c; inCur.value=state.cur;
+
+function num(v){ if(v===""||v===null||v===undefined) return null; var n=Number(v); return isFinite(n)?n:null;}
+function fmt(n){ return Math.round(n).toLocaleString("en-US");}
+function fmtSigned(n){ var r=Math.round(n); return (r>0?"+":"")+r.toLocaleString("en-US");}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function ratioLabel(r){ return String(Math.round(r*10000)/10000);}
+
+/* ---------- ratio chips ---------- */
+function renderChips(containerId,listKey){
+var box=$(containerId); box.innerHTML="";
+state[listKey].forEach(function(val,idx){
+var chip=document.createElement("span"); chip.className="chip";
+var inp=document.createElement("input");
+inp.type="number"; inp.step="0.001"; inp.min="0"; inp.inputMode="decimal";
+inp.value=val; inp.setAttribute("aria-label",(listKey==="retr"?"回檔":"延伸")+"比例 "+(idx+1));
+inp.addEventListener("input",function(){ state[listKey][idx]=inp.value; save(); compute();});
+var del=document.createElement("button");
+del.type="button"; del.className="del"; del.textContent="×";
+del.setAttribute("aria-label","刪除比例 "+val);
+del.addEventListener("click",function(){
+state[listKey].splice(idx,1); save(); renderChips(containerId,listKey); compute();
+});
+chip.appendChild(inp); chip.appendChild(del); box.appendChild(chip);
+});
+var add=document.createElement("button");
+add.type="button"; add.className="add-chip"; add.textContent="＋ 新增比例";
+add.addEventListener("click",function(){
+state[listKey].push(""); save(); renderChips(containerId,listKey); compute();
+var inputs=box.querySelectorAll("input"); var last=inputs[inputs.length-1];
+if(last){ last.focus();}
+});
+box.appendChild(add);
+}
+function renderAllChips(){ renderChips("retrChips","retr"); renderChips("extChips","ext");}
+
+/* ---------- core compute ---------- */
+var lastResult=null;
+
+function validRatios(list){
+var out=[];
+list.forEach(function(v){ var n=num(v); if(n!==null&&n>0) out.push(n);});
+return out;
+}
+
+function compute(){
+var A=num(state.a),B=num(state.b),C=num(state.c),CUR=num(state.cur);
+var warnBox=$("warnBox"),errorBox=$("errorBox");
+warnBox.className="warn"; warnBox.textContent="";
+errorBox.className="error"; errorBox.textContent="";
+
+var valid=(A!==null&&B!==null&&A!==B);
+var bull=valid?B>A:true;
+document.documentElement.style.setProperty("--dir",bull?"var(--bull)":"var(--bear)");
+$("dirText").textContent=!valid?"方向未定":(bull?"多頭波段":"空頭波段");
+document.querySelector("#dirBadge .arrow").textContent=!valid?"—":(bull?"▲":"▼");
+$("dirSub").textContent=!valid?"請填 A、B":(bull?"A < B":"A > B");
+
+if(!valid){
+errorBox.textContent=(A!==null&&B!==null&&A===B)
+?"A 與 B 相同，波幅為 0，無法計算。請確認起訖點位。"
+:"請先填入 A 起點與 B 終點，才能計算點位。";
+errorBox.className="error show";
+$("retrWrap").innerHTML='<div class="empty">尚無點位<br>填入 A、B 後自動計算</div>';
+$("extWrap").innerHTML='<div class="empty">尚無點位</div>';
+$("extFormula").textContent=""; $("extModeHint").textContent="";
+$("ladder").innerHTML="";
+["sumAmp","sumDepth","sumResist","sumSupport"].forEach(function(id){$(id).textContent="—";$(id).className="v";});
+lastResult=null;
+return;
+}
+
+var amp=B-A;
+var retr=validRatios(state.retr).map(function(r){
+return {kind:"retr",ratio:r,price:Math.round(B-r*amp)};
+});
+var useC=(C!==null);
+var extBase=useC?C:A;
+var ext=validRatios(state.ext).map(function(r){
+return {kind:"ext",ratio:r,price:Math.round(extBase+r*amp)};
+});
+var all=retr.concat(ext);
+
+/* warnings: compute anyway */
+var warns=[];
+if(useC){
+if(bull){
+if(C<A) warns.push("C 已跌破 A：回檔已超過 100%，原波浪結構可能失效。延伸目標仍照公式計算，請自行判斷是否適用。");
+else if(C>B) warns.push("C 已突破 B：這不是回檔，是新一波。延伸目標改以 C 為起算點，意義與一般回檔後延伸不同。");
+else if(C===B) warns.push("C 等於 B：尚未回檔，延伸目標以 B 為起算點。");
+}else{
+if(C>A) warns.push("C 已突破 A：反彈已超過 100%，原波浪結構可能失效。延伸目標仍照公式計算，請自行判斷是否適用。");
+else if(C<B) warns.push("C 已跌破 B：這不是反彈，是新一波。延伸目標改以 C 為起算點，意義與一般反彈後延伸不同。");
+else if(C===B) warns.push("C 等於 B：尚未反彈，延伸目標以 B 為起算點。");
+}
+}
+if(warns.length){ warnBox.textContent="⚠ "+warns.join(" "); warnBox.className="warn show";}
+
+/* nearest support / resistance vs current price */
+var support=null,resist=null;
+if(CUR!==null){
+all.forEach(function(p){
+if(p.price<CUR&&(!support||p.price>support.price)) support=p;
+if(p.price>CUR&&(!resist||p.price<resist.price)) resist=p;
+});
+}
+
+/* summary */
+var sumAmp=$("sumAmp");
+sumAmp.innerHTML=fmtSigned(amp)+' <small>點</small>';
+sumAmp.className="v "+(amp>0?"pos":"neg");
+var sumDepth=$("sumDepth");
+if(useC){
+var depth=(B-C)/amp*100;
+sumDepth.innerHTML=depth.toFixed(1)+'<small> %</small>';
+sumDepth.className="v";
+}else{ sumDepth.textContent="未填 C"; sumDepth.className="v"; sumDepth.style.fontSize="15px";}
+if(useC) sumDepth.style.fontSize="";
+function sumSR(el,p){
+if(CUR===null){ el.textContent="未填現價"; el.className="v"; el.style.fontSize="15px"; return;}
+el.style.fontSize="";
+if(!p){ el.textContent="無"; el.className="v"; return;}
+el.innerHTML=fmt(p.price)+' <small>'+fmtSigned(p.price-CUR)+'</small>';
+el.className="v";
+}
+sumSR($("sumResist"),resist);
+sumSR($("sumSupport"),support);
+
+/* tables */
+function tableHTML(rows){
+if(!rows.length) return '<div class="empty">尚無有效比例<br>在下方「比例參數」新增</div>';
+var h='<table><thead><tr><th>比例</th><th>點位</th>'+(CUR!==null?'<th>距現價</th>':'')+'</tr></thead><tbody>';
+rows.forEach(function(p){
+var cls="",badge="";
+if(support&&p===support){ cls="hl-support"; badge='<span class="sr-badge support">支撐</span>';}
+if(resist&&p===resist){ cls="hl-resist"; badge='<span class="sr-badge resist">壓力</span>';}
+h+='<tr class="'+cls+'"><td><span class="ratio">'+ratioLabel(p.ratio)+
+'<span class="pct">'+(p.ratio*100).toFixed(1).replace(/\.0$/,"")+'%</span></span>'+badge+'</td>'+
+'<td class="price">'+fmt(p.price)+'</td>';
+if(CUR!==null){
+var d=p.price-CUR, pct=CUR!==0?(d/CUR*100):0;
+var dc=d>0?"up":(d<0?"dn":"");
+h+='<td class="dist"><b class="'+dc+'">'+fmtSigned(d)+'</b> ('+(pct>0?"+":"")+pct.toFixed(2)+'%)</td>';
+}
+h+='</tr>';
+});
+return h+'</tbody></table>';
+}
+$("retrWrap").innerHTML=tableHTML(retr);
+$("extWrap").innerHTML=tableHTML(ext);
+$("extModeHint").textContent=useC?"三點算法（自 C 起算）":"兩點算法（自 A 起算）";
+$("extFormula").innerHTML=useC
+?'延伸位 = <span class="mono">C + r × (B−A)</span>，自回檔點 C（'+fmt(C)+'）起算。'
+:'未填 C，延伸位 = <span class="mono">A + r × (B−A)</span>（兩點算法）。填入回檔點 C 後改自 C 起算。';
+
+drawLadder(A,B,C,CUR,retr,ext,bull);
+lastResult={A:A,B:B,C:C,CUR:CUR,bull:bull,retr:retr,ext:ext,useC:useC,support:support,resist:resist};
+}
+
+/* ---------- ladder ---------- */
+function drawLadder(A,B,C,CUR,retr,ext,bull){
+var box=$("ladder");
+var pts=[];
+pts.push({price:A,label:"A 起點",kind:"major",color:"var(--ink)"});
+pts.push({price:B,label:"B 終點",kind:"major",color:"var(--ink)"});
+if(C!==null) pts.push({price:C,label:"C 回檔點",kind:"major",color:"var(--amber)"});
+retr.forEach(function(p){ pts.push({price:p.price,label:"回檔 "+ratioLabel(p.ratio),kind:"retr",color:"var(--retr)"});});
+ext.forEach(function(p){ pts.push({price:p.price,label:"延伸 "+ratioLabel(p.ratio),kind:"ext",color:"var(--ext)"});});
+if(CUR!==null) pts.push({price:CUR,label:"現價",kind:"current",color:"var(--cur)"});
+
+var prices=pts.map(function(p){return p.price;});
+var hi=Math.max.apply(null,prices),lo=Math.min.apply(null,prices);
+if(hi===lo){ hi+=1; lo-=1;}
+var pad=(hi-lo)*0.07; hi+=pad; lo-=pad;
+
+var H=box.clientHeight||560, top=22, bottom=H-22;
+function y(price){ return top+(hi-price)/(hi-lo)*(bottom-top);}
+
+/* de-overlap labels: sort by y, enforce min gap, then clamp */
+var sorted=pts.slice().sort(function(a,b){return y(a.price)-y(b.price);});
+var GAP=27;
+sorted.forEach(function(p){ p._y=y(p.price); p._ly=p._y;});
+for(var i=1;i<sorted.length;i++){
+if(sorted[i]._ly<sorted[i-1]._ly+GAP) sorted[i]._ly=sorted[i-1]._ly+GAP;
+}
+for(var j=sorted.length-1;j>=0;j--){
+var maxY=bottom-(sorted.length-1-j)*0; /* allow slight overflow handling below */
+if(sorted[j]._ly>bottom) sorted[j]._ly=bottom;
+if(j>0&&sorted[j-1]._ly>sorted[j]._ly-GAP) sorted[j-1]._ly=sorted[j]._ly-GAP;
+}
+for(var k=1;k<sorted.length;k++){
+if(sorted[k]._ly<sorted[k-1]._ly+GAP) sorted[k]._ly=sorted[k-1]._ly+GAP;
+}
+
+var h='<div class="axis"></div>';
+/* shade wave range A-B */
+var yA=y(A),yB=y(B);
+h+='<div class="zone" style="top:'+Math.min(yA,yB)+'px;height:'+Math.abs(yA-yB)+'px;background:var(--dir)"></div>';
+
+sorted.forEach(function(p){
+var cls="rung"+(p.kind==="major"?" major":"")+(p.kind==="current"?" current":"");
+h+='<div class="'+cls+'" style="top:'+p._y+'px">';
+if(p.kind==="current") h+='<div class="curline"></div>';
+h+='<div class="tick" style="background:'+p.color+'"></div>';
+var dy=p._ly-p._y;
+if(Math.abs(dy)>2){
+var len=Math.sqrt(34*34+dy*dy), ang=Math.atan2(dy,34)*180/Math.PI;
+h+='<div class="leader" style="width:'+len+'px;background:'+p.color+';transform-origin:0 50%;transform:rotate('+ang+'deg)"></div>';
+}else{
+h+='<div class="leader" style="width:34px;background:'+p.color+'"></div>';
+}
+h+='<div class="lab" style="top:'+dy+'px"><span class="lp" style="color:'+(p.kind==="current"?"inherit":p.color)+'">'+fmt(p.price)+'</span><span class="lt">'+esc(p.label)+'</span></div>';
+h+='</div>';
+});
+box.innerHTML=h;
+}
+
+/* ---------- events ---------- */
+function bindInput(el,key){
+el.addEventListener("input",function(){ state[key]=el.value; save(); compute();});
+}
+bindInput(inA,"a"); bindInput(inB,"b"); bindInput(inC,"c"); bindInput(inCur,"cur");
+
+$("btnSwap").addEventListener("click",function(){
+var t=state.a; state.a=state.b; state.b=t;
+inA.value=state.a; inB.value=state.b; save(); compute();
+});
+$("btnClearOpt").addEventListener("click",function(){
+state.c=""; state.cur=""; inC.value=""; inCur.value=""; save(); compute();
+});
+$("btnExample").addEventListener("click",function(){
+state.a=EXAMPLE.a; state.b=EXAMPLE.b; state.c=EXAMPLE.c; state.cur=EXAMPLE.cur;
+inA.value=state.a; inB.value=state.b; inC.value=state.c; inCur.value=state.cur;
+save(); compute(); toast("已恢復範例數字");
+});
+$("btnResetRatios").addEventListener("click",function(){
+state.retr=DEFAULT_RETR.map(String); state.ext=DEFAULT_EXT.map(String);
+save(); renderAllChips(); compute(); toast("比例已重設回預設值");
+});
+
+var toastTimer=null;
+function toast(msg){
+var t=$("toast"); t.textContent=msg; t.className="toast show";
+clearTimeout(toastTimer);
+toastTimer=setTimeout(function(){ t.className="toast";},1800);
+}
+
+$("btnCopy").addEventListener("click",function(){
+if(!lastResult){ toast("請先填入 A、B"); return;}
+var r=lastResult, lines=[];
+lines.push("TXWave 台指期波浪點位");
+lines.push((r.bull?"多頭":"空頭")+" A="+fmt(r.A)+" B="+fmt(r.B)+(r.C!==null?" C="+fmt(r.C):"")+(r.CUR!==null?" 現價="+fmt(r.CUR):""));
+function dump(title,rows){
+lines.push("");
+rows.forEach(function(p){
+var s=ratioLabel(p.ratio)+" "+fmt(p.price);
+if(r.CUR!==null) s+=" (距現價 "+fmtSigned(p.price-r.CUR)+")";
+if(r.support&&p===r.support) s+=" ← 支撐";
+if(r.resist&&p===r.resist) s+=" ← 壓力";
+lines.push(s);
+});
+}
+dump("回檔位",r.retr);
+dump("延伸目標（"+(r.useC?"三點算法":"兩點算法")+"）",r.ext);
+var text=lines.join("\n");
+function done(){ toast("點位表已複製");}
+if(navigator.clipboard&&navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(done,function(){ fallback();});
+}else fallback();
+function fallback(){
+var ta=document.createElement("textarea");
+ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+document.body.appendChild(ta); ta.select();
+try{ document.execCommand("copy"); done();}catch(e){ toast("複製失敗，請手動選取");}
+document.body.removeChild(ta);
+}
+});
+
+var resizeTimer=null;
+window.addEventListener("resize",function(){
+clearTimeout(resizeTimer);
+resizeTimer=setTimeout(compute,150);
+});
+
+/* ---------- theme toggle ---------- */
+var THEME_KEY="txwave-theme";
+var themeBtn=$("themeToggle");
+function currentTheme(){return document.documentElement.getAttribute("data-theme")==="dark"?"dark":"light";}
+function applyTheme(t){
+document.documentElement.setAttribute("data-theme",t);
+themeBtn.setAttribute("aria-pressed",t==="dark"?"true":"false");
+themeBtn.title=t==="dark"?"切換為淺色模式":"切換為深色模式";
+var m=$("metaThemeColor"); if(m) m.setAttribute("content",t==="dark"?"#0b1017":"#e9edf2");
+}
+applyTheme(currentTheme());
+themeBtn.addEventListener("click",function(){
+var t=currentTheme()==="dark"?"light":"dark";
+applyTheme(t);
+try{ localStorage.setItem(THEME_KEY,t);}catch(e){}
+});
+if(window.matchMedia){
+var mq=window.matchMedia("(prefers-color-scheme: dark)");
+var onSystemTheme=function(e){
+var saved=null;
+try{ saved=localStorage.getItem(THEME_KEY);}catch(err){}
+if(saved!=="light"&&saved!=="dark") applyTheme(e.matches?"dark":"light");
+};
+if(mq.addEventListener) mq.addEventListener("change",onSystemTheme);
+else if(mq.addListener) mq.addListener(onSystemTheme);
+}
+
+renderAllChips();
+compute();
+})();
+</script>
+</body>
+</html>
